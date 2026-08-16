@@ -1,0 +1,28 @@
+app:
+  host: "127.0.0.1"
+  port: 8088
+  debug: false
+  secret_key: "proxy-harvester-secret"
+
+storage:
+  db_path: "data/proxy_pool.db"
+
+checker:
+  tcp_timeout_seconds: 3.0
+  http_timeout_seconds: 5.0
+  speed_timeout_seconds: 8.0
+  max_concurrency: 100
+  test_url: "https://cp.cloudflare.com/generate_204"
+  backup_test_url: "http://connectivitycheck.gstatic.com/generate_204"
+  speed_test_url: "https://speed.cloudflare.com/__down?bytes=5000000" # ~5MB
+
+harvester:
+  cron_schedule: "0 */2 * * *" # Every 2 hours
+  auto_start: true
+  max_fetch_concurrency: 10
+
+exporter:
+  singbox_export_path: "exports/singbox_config.json"
+  clash_export_path: "exports/clash_proxies.yaml"
+  mixed_port: 7890
+  allow_lan: false

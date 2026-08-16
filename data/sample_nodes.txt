@@ -1,0 +1,8 @@
+# ProxyHarvester 预设本地离线示例节点（支持直接测试解析与入库）
+ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ=@1.1.1.1:8388#%E9%A6%99%E6%B8%AF-01-SS
+ss://Y2hhY2hhMjAtaWV0Zi1wb2x5MTMwNTpwYXNzd29yZDEyM0AxLjAuMC4xOjg0NDM=#%E6%97%A5%E6%9C%AC-02-SS-Legacy
+vmess://eyJhZGQiOiAidXMudm1lc3Mub3JnIiwgImFpZCI6IDAsICJob3N0IjogInVzLnZtZXNzLm9yZyIsICJpZCI6ICJhMWIyYzNkNC1lNWY2LTc4OTAtYWJjZC1lZjAxMjM0NTY3ODkiLCAibmV0IjogIndzIiwgInBhdGgiOiAiL3ZtZXNzLXdzIiwgInBvcnQiOiA0NDMsICJwcyI6ICLnvo7lm70tMDMtVk1lc3MtV1MiLCAic2N5IjogImF1dG8iLCAic25pIjogInVzLnZtZXNzLm9yZyIsICJ0bHMiOiAidGxzIiwgInR5cGUiOiAibm9uZSIsICJ2IjogIjIifQ==
+vless://a1b2c3d4-e5f6-7890-abcd-ef0123456789@hk.vless.net:443?type=ws&security=tls&path=%2Fvless-ws&sni=hk.vless.net#%E9%A6%99%E6%B8%AF-04-VLESS
+vless://11111111-2222-3333-4444-555555555555@sg.reality.net:443?type=grpc&security=reality&pbk=1111111111111111111111111111111111111111111&sid=123456&serviceName=mygrpc&sni=sg.reality.net&fp=chrome#%E6%96%B0%E5%8A%A0%E5%9坡-05-VLESS-Reality
+trojan://trojanpass123@jp.trojan.com:443?security=tls&sni=jp.trojan.com#%E6%97%A5%E6%9C%AC-06-Trojan
+hy2://hy2pass123@kr.hy2.com:8443?sni=kr.hy2.com&obfs=salamander&obfs-password=123456#%E9%9F%A9%E5%9B%BD-07-Hy2

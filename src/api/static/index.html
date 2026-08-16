@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ProxyHarvester - 节点聚合与测速管理控制台</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <!-- 头部导航 -->
+    <header class="header">
+      <div class="brand">
+        <div class="logo-icon">⚡</div>
+        <div class="brand-text">
+          <h1>ProxyHarvester</h1>
+          <span class="version">v0.1.0 · Core Engine</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-auto-connect" class="btn btn-preset" onclick="autoConnectBestNode()">
+          <span class="icon">🎯</span> 智能优选连接
+        </button>
+        <button id="btn-prune" class="btn btn-danger btn-sm" style="padding:6px 12px;" onclick="pruneFailedNodes()">
+          <span class="icon">🧹</span> 清理失效节点
+        </button>
+        <button id="btn-load-preset" class="btn btn-outline" onclick="loadPresetSources()">
+          <span class="icon">🌟</span> 载入预设订阅源
+        </button>
+        <button id="btn-harvest" class="btn btn-primary" onclick="triggerHarvest()">
+          <span class="icon">🔄</span> 立即全量采集
+        </button>
+        <button id="btn-check" class="btn btn-secondary" onclick="triggerCheck()">
+          <span class="icon">⚡</span> 并发测速
+        </button>
+        <button class="btn btn-outline" onclick="openModal('modal-import')">
+          <span class="icon">📥</span> 快速导入
+        </button>
+      </div>
+    </header>
+
+    <!-- 一键 VPN / 系统代理状态栏 -->
+    <section id="vpn-status-bar" class="vpn-bar">
+      <div class="vpn-bar-left">
+        <span id="vpn-indicator" class="vpn-dot dot-offline"></span>
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <strong id="vpn-status-title">⚪ 系统代理未连接</strong>
+            <div class="mode-switcher" style="display:inline-flex; background:rgba(255,255,255,0.06); padding:2px; border-radius:6px; border:1px solid var(--border-color); font-size:12px;">
+              <button id="mode-btn-sys" class="mode-btn active" onclick="switchMode('system_proxy')" style="background:var(--primary); color:#fff; border:none; border-radius:4px; padding:3px 8px; cursor:pointer; font-size:11px;">🌐 系统代理</button>
+              <button id="mode-btn-tun" class="mode-btn" onclick="switchMode('tun')" style="background:transparent; color:var(--text-muted); border:none; border-radius:4px; padding:3px 8px; cursor:pointer; font-size:11px;">🛡️ TUN 虚拟网卡 (真VPN)</button>
+            </div>
+          </div>
+          <small id="vpn-sub-info" style="color:var(--text-muted); display:block; margin-top:2px;">本地监听端口: 7890 · 点击任意节点的【一键连接】或【智能优选连接】即可开启代理上网</small>
+        </div>
+      </div>
+      <div class="vpn-bar-right">
+        <button id="btn-test-google" class="btn btn-sm btn-outline" onclick="testGoogleConnectivity()">
+          🔍 测 Google
+        </button>
+        <button id="btn-toggle-proxy" class="btn btn-sm btn-outline" style="display:none;" onclick="toggleSystemProxy()">
+          🌐 开启系统代理
+        </button>
+        <button id="btn-install-core" class="btn btn-sm btn-outline" style="display:none;" onclick="installCore()">
+          ⬇️ 安装 Sing-box 内核
+        </button>
+        <button id="btn-vpn-disconnect" class="btn btn-sm btn-danger" style="display:none;" onclick="disconnectVPN()">
+          ⏹️ 断开代理
+        </button>
+      </div>
+    </section>
+
+    <!-- 空状态指引横幅 (节点为0时显示) -->
+    <div id="empty-state-banner" class="empty-banner" style="display:none;">
+      <div class="empty-banner-content">
+        <div class="empty-banner-icon">💡</div>
+        <div class="empty-banner-text">
+          <strong>当前节点池尚无数据：</strong> 点击右侧按钮一键载入内置的多个免费开源节点订阅源并开始采集，或在“快速导入”中粘贴自有链接。
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="loadPresetSources()">立即一键载入并采集</button>
+    </div>
+
+    <!-- 概览指标卡片 -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-title">总节点数</div>
+        <div class="stat-value" id="stat-total">0</div>
+        <div class="stat-sub" id="stat-proto-count">协议解析就绪</div>
+      </div>
+      <div class="stat-card stat-success">
+        <div class="stat-title">有效可用 (Active)</div>
+        <div class="stat-value" id="stat-active">0</div>
+        <div class="stat-sub">可直接导出与路由</div>
+      </div>
+      <div class="stat-card stat-warning">
+        <div class="stat-title">高延迟/波动 (Degraded)</div>
+        <div class="stat-value" id="stat-degraded">0</div>
+        <div class="stat-sub">间歇性丢包或高延时</div>
+      </div>
+      <div class="stat-card stat-danger">
+        <div class="stat-title">已失效 (Expired)</div>
+        <div class="stat-value" id="stat-expired">0</div>
+        <div class="stat-sub">
+          <a href="javascript:void(0)" onclick="clearExpired()" class="link-action">一键清理失效</a>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-title">活跃节点平均延迟</div>
+        <div class="stat-value"><span id="stat-latency">--</span> <small>ms</small></div>
+        <div class="stat-sub">TCP RTT 均值</div>
+      </div>
+    </section>
+
+    <!-- 导出与订阅栏 -->
+    <section class="export-bar">
+      <div class="export-title">
+        <strong>🚀 内核联动与订阅导出：</strong>
+      </div>
+      <div class="export-buttons">
+        <a href="/api/export/clash" target="_blank" class="btn btn-sm btn-dark">
+          <span>Clash / Mihomo YAML</span>
+        </a>
+        <a href="/api/export/singbox" target="_blank" class="btn btn-sm btn-dark">
+          <span>Sing-box JSON</span>
+        </a>
+        <button onclick="saveExportFiles()" class="btn btn-sm btn-outline">
+          <span>💾 写入本地配置文件</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 标签导航与筛选 -->
+    <div class="tabs-nav">
+      <button class="tab-btn active" onclick="switchTab('nodes-view')">节点池列表</button>
+      <button class="tab-btn" onclick="switchTab('sources-view')">采集源配置</button>
+    </div>
+
+    <!-- 视图 1：节点池列表 -->
+    <main id="nodes-view" class="view-content active">
+      <div class="toolbar">
+        <div class="search-box">
+          <input type="text" id="search-input" placeholder="搜索节点名称、IP/域名..." oninput="onSearchChange()">
+        </div>
+        <div class="filters">
+          <select id="filter-protocol" onchange="loadNodes()">
+            <option value="">全部协议</option>
+            <option value="ss">Shadowsocks</option>
+            <option value="vmess">VMess</option>
+            <option value="vless">VLESS</option>
+            <option value="trojan">Trojan</option>
+            <option value="hysteria2">Hysteria2</option>
+            <option value="http">HTTP/Socks5</option>
+          </select>
+          <select id="filter-status" onchange="loadNodes()">
+            <option value="">全部状态</option>
+            <option value="active">Active (有效)</option>
+            <option value="discovered">Discovered (待测)</option>
+            <option value="degraded">Degraded (降级)</option>
+            <option value="expired">Expired (淘汰)</option>
+          </select>
+          <select id="filter-order" onchange="loadNodes()">
+            <option value="score">按综合得分排序</option>
+            <option value="latency_ms">按延迟排序 (低到高)</option>
+            <option value="updated_at">按最近检测时间</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>状态</th>
+              <th>协议</th>
+              <th>节点名称</th>
+              <th>服务器 : 端口</th>
+              <th>传输 / 安全</th>
+              <th>延迟 (TCP)</th>
+              <th>综合得分</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="nodes-tbody">
+            <tr>
+              <td colspan="8" class="text-center py-8">正在加载节点数据...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 分页控制器 -->
+      <div class="pagination">
+        <span id="page-info">显示 0 - 0 共 0 条</span>
+        <div class="page-controls">
+          <button id="btn-prev-page" class="btn btn-sm" onclick="changePage(-1)" disabled>上一页</button>
+          <button id="btn-next-page" class="btn btn-sm" onclick="changePage(1)" disabled>下一页</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 视图 2：采集源管理 -->
+    <section id="sources-view" class="view-content" style="display:none;">
+      <div class="toolbar">
+        <h3>采集源订阅列表</h3>
+        <button class="btn btn-primary btn-sm" onclick="openModal('modal-add-source')">
+          + 添加新采集源
+        </button>
+      </div>
+
+      <div class="table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>源名称</th>
+              <th>源类型</th>
+              <th>订阅 URL / 路径</th>
+              <th>有效率</th>
+              <th>节点发现 (有效/总计)</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="sources-tbody">
+            <tr>
+              <td colspan="8" class="text-center py-8">正在加载采集源...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 模态框：快速导入 -->
+    <div id="modal-import" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>快速导入节点</h3>
+          <span class="close-btn" onclick="closeModal('modal-import')">&times;</span>
+        </div>
+        <div class="modal-body">
+          <p class="form-hint">支持直接粘贴普通单节点 URI (ss://, vmess://, vless://, trojan://, hy2://)、Base64 订阅全文、或 Clash YAML 格式内容：</p>
+          <textarea id="import-text-content" rows="8" placeholder="粘贴链接或订阅内容至此..."></textarea>
+          <div class="form-check">
+            <label>
+              <input type="checkbox" id="import-auto-check" checked> 导入时自动并发测试 TCP 存活性
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal('modal-import')">取消</button>
+          <button class="btn btn-primary" onclick="submitImport()">开始导入</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模态框：添加采集源 -->
+    <div id="modal-add-source" class="modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>添加采集源</h3>
+          <span class="close-btn" onclick="closeModal('modal-add-source')">&times;</span>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>源名称</label>
+            <input type="text" id="source-name" placeholder="例如：GitHub 免费节点订阅">
+          </div>
+          <div class="form-group">
+            <label>源类型</label>
+            <select id="source-type">
+              <option value="subscription">HTTP/HTTPS 订阅链接</option>
+              <option value="web_page">网页/文本爬取 URL</option>
+              <option value="local_file">本地文件路径</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>URL 或 本地文件绝对路径</label>
+            <input type="text" id="source-url" placeholder="https://... 或 /path/to/proxies.txt">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" onclick="closeModal('modal-add-source')">取消</button>
+          <button class="btn btn-primary" onclick="submitAddSource()">保存并立即抓取</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast 提示框 -->
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
